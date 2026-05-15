@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LuArrowRight, LuSearch } from "react-icons/lu";
 import type { Spell } from "#site/content";
+import { LevelBackground } from "@/app/_components/level-background";
 
 type SpellRow = Pick<
   Spell,
@@ -49,24 +50,6 @@ const parseComponents = (raw: string): ComponentKey[] => {
   }
   // Preserve a stable canonical order regardless of how the URL is typed.
   return COMPONENT_KEYS.filter((k) => out.has(k));
-};
-
-// Per-level background tints — a two-stop gradient from cool indigo (low magic,
-// studious cantrips) to warm amber (high magic, mighty 9th-level workings). The
-// warm endpoint matches --color-primary so the shift feels native to the theme.
-// All / Cantrip share the starting (coolest) tint.
-const LEVEL_TINT: Record<string, string> = {
-  all: "oklch(14% 0.06 270)",
-  "0":  "oklch(14% 0.06 270)",
-  "1":  "oklch(15% 0.07 250)",
-  "2":  "oklch(16% 0.07 225)",
-  "3":  "oklch(16% 0.07 195)",
-  "4":  "oklch(17% 0.08 165)",
-  "5":  "oklch(17% 0.08 140)",
-  "6":  "oklch(18% 0.09 120)",
-  "7":  "oklch(19% 0.10 100)",
-  "8":  "oklch(20% 0.11 88)",
-  "9":  "oklch(22% 0.13 78)",
 };
 
 const SCHOOLS = [
@@ -254,20 +237,10 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
     });
   };
 
-  const tint = LEVEL_TINT[level] ?? LEVEL_TINT.all;
-
-  // Drive the page background from the selected level. Writing to body's inline
-  // background-color overrides the default base-300 while the gradient overlays
-  // from .bg-arcana keep rendering on top. CSS handles the transition.
-  useEffect(() => {
-    document.body.style.backgroundColor = tint;
-    return () => {
-      document.body.style.backgroundColor = "";
-    };
-  }, [tint]);
-
   return (
     <div>
+      <LevelBackground level={level} />
+
       {/* Level tabs */}
       <div role="tablist" aria-label="Spell level" className="tabs tabs-box bg-base-200/60 mb-5 flex-wrap">
         <LevelTab

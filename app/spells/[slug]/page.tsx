@@ -4,6 +4,8 @@ import { spells } from "#site/content";
 import { MDXContent } from "@/app/_components/mdx-content";
 import { PageShell, PageHeader } from "@/app/_components/page-shell";
 import { sectionBy } from "@/app/_components/sections";
+import { getCrossRefs } from "@/app/_components/cross-refs";
+import { LevelBackground } from "@/app/_components/level-background";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -38,6 +40,7 @@ export default async function SpellPage({ params }: Props) {
 
   return (
     <PageShell>
+      <LevelBackground level={item.level} />
       <article className="max-w-3xl mx-auto">
         <PageHeader
           title={item.title}
@@ -83,7 +86,7 @@ export default async function SpellPage({ params }: Props) {
         </div>
 
         <article className="mdx-body">
-          <MDXContent code={item.body} />
+          <MDXContent code={item.body} crossRefs={getCrossRefs()} />
         </article>
       </article>
     </PageShell>
