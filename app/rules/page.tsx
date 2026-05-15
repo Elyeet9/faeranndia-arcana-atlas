@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { rules } from "#site/content";
-import { PageShell, BackLink } from "@/app/_components/page-shell";
+import { PageShell, PageHeader } from "@/app/_components/page-shell";
+import { sectionBy } from "@/app/_components/sections";
 
 export const metadata = {
   title: "Rules",
@@ -8,49 +9,51 @@ export const metadata = {
 };
 
 export default function RulesPage() {
+  const section = sectionBy("rules");
   const published = rules
     .filter((r) => r.published)
     .sort((a, b) => a.title.localeCompare(b.title));
 
   return (
     <PageShell>
-      <div className="mb-12">
-        <BackLink href="/" label="Back to Home" />
-        <h1 className="text-4xl md:text-6xl font-bold text-white mt-2 mb-4 bg-clip-text text-transparent bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-300">
-          Rules
-        </h1>
-        <p className="text-xl text-slate-300 max-w-2xl">
-          Optional and variant rules to enhance gameplay
-        </p>
-      </div>
+      <PageHeader
+        title={section.title}
+        description={section.description}
+        gradient={section.gradient}
+        backHref="/"
+        backLabel="Back to Home"
+      />
 
       {published.length === 0 ? (
-        <div className="text-center py-16">
-          <p className="text-slate-400 text-lg">No rules available yet.</p>
+        <div className="card bg-base-200/40 border border-dashed border-base-content/15">
+          <div className="card-body items-center text-center">
+            <p className="text-base-content/60">No rules available yet.</p>
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {published.map((rule) => (
             <Link
               key={rule.slug}
               href={`/rules/${rule.slugAsParams}`}
-              className="group relative bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl p-6 hover:border-amber-500/50 transition-all duration-300 hover:scale-105 hover:shadow-2xl"
+              className="card card-border bg-base-200/60 backdrop-blur-sm border-base-content/10 hover:border-warning/40 hover:bg-base-200 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg group"
             >
-              <div className="absolute inset-0 bg-gradient-to-br from-amber-500 to-yellow-500 opacity-0 group-hover:opacity-10 rounded-xl transition-opacity duration-300" />
-              <div className="relative">
-                <div className="flex items-center justify-between mb-3">
-                  {rule.category && (
-                    <span className="text-xs uppercase tracking-wide text-amber-300/80 font-semibold">
+              <div className="card-body">
+                <div className="flex items-center justify-between gap-2">
+                  {rule.category ? (
+                    <span className="badge badge-soft badge-warning badge-sm">
                       {rule.category}
                     </span>
+                  ) : (
+                    <span />
                   )}
                   {rule.optional && (
-                    <span className="text-xs text-slate-500">Optional</span>
+                    <span className="badge badge-outline badge-sm">Optional</span>
                   )}
                 </div>
-                <h2 className="text-2xl font-bold text-white mb-2">{rule.title}</h2>
+                <h2 className="card-title mt-1">{rule.title}</h2>
                 {rule.description && (
-                  <p className="text-slate-400 group-hover:text-slate-300 transition-colors">
+                  <p className="text-base-content/60 group-hover:text-base-content/80 transition-colors text-sm">
                     {rule.description}
                   </p>
                 )}

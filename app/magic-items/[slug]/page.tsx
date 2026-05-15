@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { magicItems } from "#site/content";
 import { MDXContent } from "@/app/_components/mdx-content";
-import { PageShell, BackLink } from "@/app/_components/page-shell";
+import { PageShell, PageHeader } from "@/app/_components/page-shell";
+import { sectionBy } from "@/app/_components/sections";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -20,35 +21,52 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: item.title, description: item.description };
 }
 
+const RARITY_BADGE: Record<string, string> = {
+  Common: "badge-ghost",
+  Uncommon: "badge-success",
+  Rare: "badge-info",
+  "Very Rare": "badge-secondary",
+  Legendary: "badge-warning",
+  Artifact: "badge-error",
+};
+
 export default async function MagicItemPage({ params }: Props) {
   const { slug } = await params;
   const item = getMagicItem(slug);
   if (!item) notFound();
 
-  const attunement = item.attunement
-    ? item.attunementRequirements
-      ? `Requires attunement ${item.attunementRequirements}`
-      : "Requires attunement"
-    : "No attunement required";
+  const section = sectionBy("magic-items");
 
   return (
     <PageShell>
-      <div className="max-w-3xl mx-auto">
-        <BackLink href="/magic-items" label="Back to Magic Items" />
-        <h1 className="text-4xl md:text-5xl font-bold mt-2 mb-2 bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 via-green-400 to-emerald-400">
-          {item.title}
-        </h1>
-        <p className="text-sm uppercase tracking-wide text-emerald-300/80 font-semibold mb-6">
-          {item.type} • {item.rarity} • {attunement}
-        </p>
-        {item.description && (
-          <p className="text-lg text-slate-300 mb-8">{item.description}</p>
-        )}
+      <article className="max-w-3xl mx-auto">
+        <PageHeader
+          title={item.title}
+          description={item.description}
+          gradient={section.gradient}
+          backHref="/magic-items"
+          backLabel="Back to Magic Items"
+          eyebrow={
+            <div className="flex flex-wrap gap-2">
+              <span className={`badge badge-soft ${RARITY_BADGE[item.rarity] ?? "badge-ghost"}`}>
+                {item.rarity}
+              </span>
+              <span className="badge badge-outline">{item.type}</span>
+              {item.attunement && (
+                <span className="badge badge-soft badge-warning">
+                  {item.attunementRequirements
+                    ? `Attunement ${item.attunementRequirements}`
+                    : "Requires attunement"}
+                </span>
+              )}
+            </div>
+          }
+        />
 
         <article className="mdx-body">
           <MDXContent code={item.body} />
         </article>
-      </div>
+      </article>
     </PageShell>
   );
 }

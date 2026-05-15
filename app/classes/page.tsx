@@ -1,77 +1,77 @@
 import Link from "next/link";
+import { GiCrossedSwords } from "react-icons/gi";
 import { classes } from "#site/content";
+import { PageShell, PageHeader } from "@/app/_components/page-shell";
+import { sectionBy } from "@/app/_components/sections";
+
+export const metadata = {
+  title: "Classes",
+  description: "Unique character classes with custom abilities and progression",
+};
 
 export default function ClassesPage() {
-  const publishedClasses = classes.filter((c) => c.published);
+  const section = sectionBy("classes");
+  const published = classes
+    .filter((c) => c.published)
+    .sort((a, b) => a.title.localeCompare(b.title));
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
-      <main className="container mx-auto px-4 py-16">
-        {/* Header */}
-        <div className="mb-12">
-          <Link
-            href="/"
-            className="text-amber-400 hover:text-amber-300 transition-colors mb-4 inline-block"
-          >
-            ← Back to Home
-          </Link>
-          <h1 className="text-4xl md:text-6xl font-bold text-white mb-4 bg-clip-text text-transparent bg-gradient-to-r from-red-400 via-orange-400 to-red-400">
-            Classes
-          </h1>
-          <p className="text-xl text-slate-300 max-w-2xl">
-            Unique character classes with custom abilities and progression
-          </p>
-        </div>
+    <PageShell>
+      <PageHeader
+        title={section.title}
+        description={section.description}
+        gradient={section.gradient}
+        backHref="/"
+        backLabel="Back to Home"
+      />
 
-        {/* Classes Grid */}
-        {publishedClasses.length === 0 ? (
-          <div className="text-center py-16">
-            <p className="text-slate-400 text-lg">No classes available yet.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl">
-            {publishedClasses.map((classItem) => (
-              <Link
-                key={classItem.slug}
-                href={`/classes/${classItem.slugAsParams}`}
-                className="group relative bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl p-6 hover:border-red-500/50 transition-all duration-300 hover:scale-105 hover:shadow-2xl"
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-red-500 to-orange-500 opacity-0 group-hover:opacity-10 rounded-xl transition-opacity duration-300" />
-                
-                <div className="relative">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="text-3xl">⚔️</div>
-                    <h2 className="text-2xl font-bold text-white">
-                      {classItem.title}
-                    </h2>
-                  </div>
-                  
-                  {classItem.description && (
-                    <p className="text-slate-400 group-hover:text-slate-300 transition-colors mb-4">
-                      {classItem.description}
-                    </p>
-                  )}
-                  
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-center gap-2 text-slate-500">
-                      <span className="font-semibold text-slate-400">Hit Dice:</span>
-                      <span>{classItem.hitDice}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-500">
-                      <span className="font-semibold text-slate-400">Primary:</span>
-                      <span>{classItem.primaryAbility}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-500">
-                      <span className="font-semibold text-slate-400">Saves:</span>
-                      <span>{classItem.savingThrows.join(", ")}</span>
-                    </div>
-                  </div>
+      {published.length === 0 ? (
+        <EmptyState label="No classes available yet." />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {published.map((classItem) => (
+            <Link
+              key={classItem.slug}
+              href={`/classes/${classItem.slugAsParams}`}
+              className="card card-border bg-base-200/60 backdrop-blur-sm border-base-content/10 hover:border-primary/40 hover:bg-base-200 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg group"
+            >
+              <div className="card-body">
+                <div className="flex items-center gap-3">
+                  <GiCrossedSwords aria-hidden="true" className="size-6 text-base-content/80" />
+                  <h2 className="card-title">{classItem.title}</h2>
                 </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </main>
+                {classItem.description && (
+                  <p className="text-base-content/60 group-hover:text-base-content/80 transition-colors text-sm">
+                    {classItem.description}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <span className="badge badge-outline badge-sm">
+                    HD {classItem.hitDice}
+                  </span>
+                  <span className="badge badge-soft badge-primary badge-sm">
+                    {classItem.primaryAbility}
+                  </span>
+                </div>
+                <p className="text-xs text-base-content/50 mt-2">
+                  <span className="font-semibold text-base-content/70">Saves:</span>{" "}
+                  {classItem.savingThrows.join(", ")}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </PageShell>
+  );
+}
+
+function EmptyState({ label }: { label: string }) {
+  return (
+    <div className="card bg-base-200/40 border border-dashed border-base-content/15">
+      <div className="card-body items-center text-center">
+        <p className="text-base-content/60">{label}</p>
+      </div>
     </div>
   );
 }

@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { conditions } from "#site/content";
 import { MDXContent } from "@/app/_components/mdx-content";
-import { PageShell, BackLink } from "@/app/_components/page-shell";
+import { PageShell, PageHeader } from "@/app/_components/page-shell";
+import { sectionBy } from "@/app/_components/sections";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -25,29 +26,47 @@ export default async function ConditionPage({ params }: Props) {
   const item = getCondition(slug);
   if (!item) notFound();
 
+  const section = sectionBy("conditions");
+
   return (
     <PageShell>
-      <div className="max-w-3xl mx-auto">
-        <BackLink href="/conditions" label="Back to Conditions" />
-        <h1 className="text-4xl md:text-5xl font-bold mt-2 mb-2 bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-cyan-400 to-blue-400">
-          {item.title}
-        </h1>
-        {item.description && (
-          <p className="text-lg text-slate-300 mb-6">{item.description}</p>
-        )}
+      <article className="max-w-3xl mx-auto">
+        <PageHeader
+          title={item.title}
+          description={item.description}
+          gradient={section.gradient}
+          backHref="/conditions"
+          backLabel="Back to Conditions"
+        />
+
         {item.summary && (
-          <div className="mb-8 p-4 rounded-lg bg-slate-800/50 border border-slate-700 text-slate-200">
-            <span className="text-xs uppercase tracking-wide text-slate-500 font-semibold block mb-1">
-              Summary
-            </span>
-            {item.summary}
+          <div role="alert" className="alert alert-info alert-soft mb-8">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              className="h-5 w-5 shrink-0 stroke-current"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-base-content/60 font-semibold">
+                Summary
+              </p>
+              <p>{item.summary}</p>
+            </div>
           </div>
         )}
 
         <article className="mdx-body">
           <MDXContent code={item.body} />
         </article>
-      </div>
+      </article>
     </PageShell>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { LuArrowRight, LuSearch } from "react-icons/lu";
 import type { Spell } from "#site/content";
 
 type SpellRow = Pick<
@@ -19,6 +21,24 @@ type SpellRow = Pick<
   | "concentration"
   | "classes"
 >;
+
+// Per-level background tints — a two-stop gradient from cool indigo (low magic,
+// studious cantrips) to warm amber (high magic, mighty 9th-level workings). The
+// warm endpoint matches --color-primary so the shift feels native to the theme.
+// All / Cantrip share the starting (coolest) tint.
+const LEVEL_TINT: Record<string, string> = {
+  all: "oklch(14% 0.06 270)",
+  "0":  "oklch(14% 0.06 270)",
+  "1":  "oklch(15% 0.07 250)",
+  "2":  "oklch(16% 0.07 225)",
+  "3":  "oklch(16% 0.07 195)",
+  "4":  "oklch(17% 0.08 165)",
+  "5":  "oklch(17% 0.08 140)",
+  "6":  "oklch(18% 0.09 120)",
+  "7":  "oklch(19% 0.10 100)",
+  "8":  "oklch(20% 0.11 88)",
+  "9":  "oklch(22% 0.13 78)",
+};
 
 const SCHOOLS = [
   "Abjuration",
@@ -47,17 +67,47 @@ const ordinalSuffix = (n: number) => {
 };
 
 const levelTabLabel = (level: number) =>
-  level === 0 ? "Cantrip" : `${level}${ordinalSuffix(level)}-level`;
+  level === 0 ? "Cantrip" : `${level}${ordinalSuffix(level)}`;
 
 const levelLabel = (level: number) => (level === 0 ? "Cantrip" : `Level ${level}`);
 
 export function SpellList({ spells }: { spells: SpellRow[] }) {
-  const [query, setQuery] = useState("");
-  const [level, setLevel] = useState<string>("all");
-  const [school, setSchool] = useState<string>("all");
-  const [klass, setKlass] = useState<string>("all");
-  const [ritualOnly, setRitualOnly] = useState(false);
-  const [concentrationOnly, setConcentrationOnly] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  // URL is the source of truth so back-navigation restores filters automatically.
+  const query = searchParams.get("q") ?? "";
+  const level = searchParams.get("level") ?? "all";
+  const school = searchParams.get("school") ?? "all";
+  const klass = searchParams.get("class") ?? "all";
+  const ritualOnly = searchParams.get("ritual") === "1";
+  const concentrationOnly = searchParams.get("concentration") === "1";
+
+  const updateParams = useCallback(
+    (updates: Record<string, string | boolean | null>) => {
+      const params = new URLSearchParams(searchParams.toString());
+      for (const [key, value] of Object.entries(updates)) {
+        const isDefault =
+          value === null ||
+          value === "" ||
+          value === "all" ||
+          value === false;
+        if (isDefault) params.delete(key);
+        else params.set(key, value === true ? "1" : String(value));
+      }
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [router, pathname, searchParams]
+  );
+
+  const setQuery = (v: string) => updateParams({ q: v });
+  const setLevel = (v: string) => updateParams({ level: v });
+  const setSchool = (v: string) => updateParams({ school: v });
+  const setKlass = (v: string) => updateParams({ class: v });
+  const setRitualOnly = (v: boolean) => updateParams({ ritual: v });
+  const setConcentrationOnly = (v: boolean) => updateParams({ concentration: v });
 
   const classOptions = useMemo(() => {
     const set = new Set<string>();
@@ -71,8 +121,6 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
     return Array.from(set).sort((a, b) => a - b);
   }, [spells]);
 
-  // Spells that pass every filter EXCEPT the level filter — used both for
-  // rendering the active list and for computing per-tab counts.
   const filteredIgnoringLevel = useMemo(() => {
     const q = query.trim().toLowerCase();
     return spells.filter((s) => {
@@ -113,21 +161,32 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
     concentrationOnly;
 
   const resetFilters = () => {
-    setQuery("");
-    setLevel("all");
-    setSchool("all");
-    setKlass("all");
-    setRitualOnly(false);
-    setConcentrationOnly(false);
+    updateParams({
+      q: "",
+      level: "all",
+      school: "all",
+      class: "all",
+      ritual: false,
+      concentration: false,
+    });
   };
+
+  const tint = LEVEL_TINT[level] ?? LEVEL_TINT.all;
+
+  // Drive the page background from the selected level. Writing to body's inline
+  // background-color overrides the default base-300 while the gradient overlays
+  // from .bg-arcana keep rendering on top. CSS handles the transition.
+  useEffect(() => {
+    document.body.style.backgroundColor = tint;
+    return () => {
+      document.body.style.backgroundColor = "";
+    };
+  }, [tint]);
 
   return (
     <div>
-      <div
-        role="tablist"
-        aria-label="Spell level"
-        className="mb-4 flex flex-wrap gap-2 border-b border-slate-800 pb-3"
-      >
+      {/* Level tabs */}
+      <div role="tablist" aria-label="Spell level" className="tabs tabs-box bg-base-200/60 mb-5 flex-wrap">
         <LevelTab
           label="All"
           active={level === "all"}
@@ -145,32 +204,20 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
         ))}
       </div>
 
-      <div className="mb-6 p-4 rounded-xl bg-slate-800/50 border border-slate-700 backdrop-blur-sm">
-        <div className="flex flex-col gap-3">
-          <div className="relative">
+      {/* Filters card */}
+      <div className="card bg-base-200/60 border border-base-content/10 mb-6">
+        <div className="card-body p-4 md:p-5 gap-3">
+          <label className="input input-bordered flex items-center gap-2 w-full">
+            <LuSearch aria-hidden="true" className="size-4 opacity-60" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search spells by name or description..."
-              className="w-full bg-slate-900/70 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-purple-500/60 focus:ring-1 focus:ring-purple-500/40 transition"
+              className="grow"
               aria-label="Search spells"
             />
-            <svg
-              aria-hidden="true"
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M21 21l-4.35-4.35M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"
-              />
-            </svg>
-          </div>
+          </label>
 
           <div className="flex flex-wrap gap-3 items-center">
             <Select
@@ -192,30 +239,30 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
               ]}
             />
 
-            <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer select-none">
+            <label className="label cursor-pointer gap-2 py-0">
               <input
                 type="checkbox"
                 checked={ritualOnly}
                 onChange={(e) => setRitualOnly(e.target.checked)}
-                className="accent-purple-500 w-4 h-4"
+                className="checkbox checkbox-sm checkbox-primary"
               />
-              Ritual
+              <span className="label-text">Ritual</span>
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer select-none">
+            <label className="label cursor-pointer gap-2 py-0">
               <input
                 type="checkbox"
                 checked={concentrationOnly}
                 onChange={(e) => setConcentrationOnly(e.target.checked)}
-                className="accent-purple-500 w-4 h-4"
+                className="checkbox checkbox-sm checkbox-primary"
               />
-              Concentration
+              <span className="label-text">Concentration</span>
             </label>
 
             {anyFilterActive && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="ml-auto text-sm text-amber-400 hover:text-amber-300 transition"
+                className="btn btn-ghost btn-sm ml-auto text-primary"
               >
                 Clear filters
               </button>
@@ -224,66 +271,79 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
         </div>
       </div>
 
-      <p className="text-sm text-slate-400 mb-3">
-        {filtered.length} {filtered.length === 1 ? "spell" : "spells"}
+      <p className="text-sm text-base-content/60 mb-3">
+        Showing <span className="font-semibold text-base-content">{filtered.length}</span>{" "}
+        {filtered.length === 1 ? "spell" : "spells"}
         {anyFilterActive && (
-          <span className="text-slate-500"> of {spells.length}</span>
+          <span className="text-base-content/40"> of {spells.length}</span>
         )}
       </p>
 
       {filtered.length === 0 ? (
-        <div className="text-center py-16 rounded-xl bg-slate-800/30 border border-slate-700/50">
-          <p className="text-slate-400">No spells match your filters.</p>
+        <div className="card bg-base-200/40 border border-dashed border-base-content/15">
+          <div className="card-body items-center text-center">
+            <p className="text-base-content/60">No spells match your filters.</p>
+            {anyFilterActive && (
+              <button onClick={resetFilters} className="btn btn-sm btn-primary mt-2">
+                Reset filters
+              </button>
+            )}
+          </div>
         </div>
       ) : (
-        <ul className="divide-y divide-slate-800 border border-slate-800 rounded-xl overflow-hidden bg-slate-900/30 backdrop-blur-sm">
+        <ul className="rounded-box border border-base-content/10 overflow-hidden bg-base-200/40 backdrop-blur-sm divide-y divide-base-content/5">
           {filtered.map((spell) => (
             <li key={spell.slug}>
               <Link
                 href={`/spells/${spell.slugAsParams}`}
-                className="group flex items-center gap-4 p-4 hover:bg-slate-800/40 transition-colors"
+                className="group flex items-center gap-4 p-4 hover:bg-base-200 transition-colors"
               >
                 {/* Wide layout: single horizontal line */}
                 <div className="hidden lg:flex items-center gap-4 flex-1 min-w-0">
-                  <h3 className="text-base font-semibold text-white group-hover:text-purple-300 transition-colors shrink-0 max-w-[16rem] truncate">
+                  <h3 className="text-base font-semibold text-base-content group-hover:text-primary transition-colors shrink-0 max-w-[16rem] truncate">
                     {spell.title}
                   </h3>
-                  <span className="text-xs uppercase tracking-wide text-purple-300/80 font-semibold shrink-0 whitespace-nowrap">
-                    {levelLabel(spell.level)} · {spell.school}
+                  <span className="badge badge-soft badge-secondary badge-sm shrink-0 whitespace-nowrap">
+                    {levelLabel(spell.level)}
+                  </span>
+                  <span className="badge badge-outline badge-sm shrink-0 whitespace-nowrap">
+                    {spell.school}
                   </span>
                   {spell.description && (
-                    <p className="text-sm text-slate-400 truncate flex-1 min-w-0">
+                    <p className="text-sm text-base-content/60 truncate flex-1 min-w-0">
                       {spell.description}
                     </p>
                   )}
-                  <span className="text-xs text-slate-500 shrink-0 whitespace-nowrap">
+                  <span className="text-xs text-base-content/50 shrink-0 whitespace-nowrap">
                     {spell.castingTime} · {spell.range} · {spell.duration}
                   </span>
                   {(spell.ritual || spell.concentration) && (
-                    <span className="text-xs uppercase tracking-wide text-amber-300/80 font-semibold shrink-0 whitespace-nowrap">
-                      {[spell.ritual && "Ritual", spell.concentration && "Concentration"]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
+                    <div className="flex gap-1 shrink-0">
+                      {spell.ritual && (
+                        <span className="badge badge-soft badge-warning badge-xs">R</span>
+                      )}
+                      {spell.concentration && (
+                        <span className="badge badge-soft badge-warning badge-xs">C</span>
+                      )}
+                    </div>
                   )}
                 </div>
 
                 {/* Narrow layout: stacked */}
                 <div className="lg:hidden flex-1 min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
-                    <h3 className="text-lg font-semibold text-white group-hover:text-purple-300 transition-colors">
+                  <div className="flex flex-wrap items-baseline gap-2 mb-2">
+                    <h3 className="text-lg font-semibold text-base-content group-hover:text-primary transition-colors">
                       {spell.title}
                     </h3>
-                    <span className="text-xs uppercase tracking-wide text-purple-300/80 font-semibold">
-                      {levelLabel(spell.level)} · {spell.school}
+                    <span className="badge badge-soft badge-secondary badge-sm">
+                      {levelLabel(spell.level)}
                     </span>
+                    <span className="badge badge-outline badge-sm">{spell.school}</span>
                     {spell.ritual && (
-                      <span className="text-xs uppercase tracking-wide text-amber-300/80 font-semibold">
-                        Ritual
-                      </span>
+                      <span className="badge badge-soft badge-warning badge-sm">Ritual</span>
                     )}
                     {spell.concentration && (
-                      <span className="text-xs uppercase tracking-wide text-amber-300/80 font-semibold">
+                      <span className="badge badge-soft badge-warning badge-sm">
                         Concentration
                       </span>
                     )}
@@ -292,13 +352,13 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
                   <div className="grid md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-8 gap-y-2 items-start">
                     <div className="min-w-0">
                       {spell.description && (
-                        <p className="text-sm text-slate-400 mb-2 line-clamp-2">
+                        <p className="text-sm text-base-content/60 mb-2 line-clamp-2">
                           {spell.description}
                         </p>
                       )}
                       {spell.classes.length > 0 && (
-                        <p className="text-xs text-slate-500">
-                          <span className="text-slate-600">Classes:</span>{" "}
+                        <p className="text-xs text-base-content/50">
+                          <span className="text-base-content/40">Classes:</span>{" "}
                           {spell.classes.join(", ")}
                         </p>
                       )}
@@ -312,12 +372,10 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
                   </div>
                 </div>
 
-                <span
+                <LuArrowRight
                   aria-hidden="true"
-                  className="text-slate-600 group-hover:text-purple-400 group-hover:translate-x-0.5 transition-transform shrink-0"
-                >
-                  →
-                </span>
+                  className="size-4 text-base-content/30 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0"
+                />
               </Link>
             </li>
           ))}
@@ -330,10 +388,8 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <>
-      <dt className="text-slate-600 uppercase tracking-wide font-semibold">
-        {label}
-      </dt>
-      <dd className="text-slate-400">{value}</dd>
+      <dt className="text-base-content/40 uppercase tracking-wide font-semibold">{label}</dt>
+      <dd className="text-base-content/70">{value}</dd>
     </>
   );
 }
@@ -357,23 +413,11 @@ function LevelTab({
       aria-selected={active}
       onClick={onClick}
       disabled={disabled}
-      className={
-        "px-3 py-1.5 rounded-full text-sm font-medium transition-colors border " +
-        (active
-          ? "bg-purple-500/20 border-purple-400/50 text-purple-200"
-          : disabled
-            ? "bg-slate-900/40 border-slate-800 text-slate-600 cursor-not-allowed"
-            : "bg-slate-900/40 border-slate-800 text-slate-300 hover:border-purple-500/40 hover:text-purple-200")
-      }
+      className={`tab gap-2 ${active ? "tab-active" : ""}`}
     >
-      {label}
+      <span>{label}</span>
       <span
-        className={
-          "ml-2 inline-block min-w-[1.5rem] text-center text-xs rounded-full px-1.5 py-0.5 " +
-          (active
-            ? "bg-purple-400/20 text-purple-100"
-            : "bg-slate-800/80 text-slate-400")
-        }
+        className={`badge badge-sm ${active ? "badge-primary" : "badge-ghost"}`}
       >
         {count}
       </span>
@@ -393,19 +437,21 @@ function Select({
   options: { value: string; label: string }[];
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm text-slate-400">
-      <span className="text-slate-500">{label}:</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="bg-slate-900/70 border border-slate-700 rounded-md px-2 py-1 text-slate-200 focus:outline-none focus:border-purple-500/60 focus:ring-1 focus:ring-purple-500/40 transition"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value} className="bg-slate-900">
-            {o.label}
-          </option>
-        ))}
-      </select>
+    <label className="form-control">
+      <div className="flex items-center gap-2">
+        <span className="text-sm text-base-content/60">{label}:</span>
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="select select-bordered select-sm"
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
     </label>
   );
 }

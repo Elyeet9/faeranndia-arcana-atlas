@@ -42,3 +42,6 @@ next-env.d.ts
 
 # velite
 .velite
+
+# MCP server config (contains API keys)
+.mcp.json
