@@ -25,6 +25,7 @@ export default function SpellsPage() {
       duration: s.duration,
       ritual: s.ritual,
       concentration: s.concentration,
+      components: s.components,
       classes: s.classes,
     }))
     .sort((a, b) => a.level - b.level || a.title.localeCompare(b.title));

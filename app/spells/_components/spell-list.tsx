@@ -19,8 +19,37 @@ type SpellRow = Pick<
   | "duration"
   | "ritual"
   | "concentration"
+  | "components"
   | "classes"
 >;
+
+type ComponentKey = "v" | "s" | "m";
+const COMPONENT_KEYS: ComponentKey[] = ["v", "s", "m"];
+const COMPONENT_LABEL: Record<ComponentKey, string> = {
+  v: "Verbal",
+  s: "Somatic",
+  m: "Material",
+};
+const COMPONENT_SHORT: Record<ComponentKey, string> = { v: "V", s: "S", m: "M" };
+
+const hasComponent = (
+  comps: SpellRow["components"],
+  key: ComponentKey
+): boolean => {
+  if (key === "v") return comps.verbal;
+  if (key === "s") return comps.somatic;
+  return Boolean(comps.material && comps.material.trim() !== "");
+};
+
+const parseComponents = (raw: string): ComponentKey[] => {
+  const out = new Set<ComponentKey>();
+  for (const tok of raw.split(",")) {
+    const t = tok.trim().toLowerCase();
+    if (t === "v" || t === "s" || t === "m") out.add(t);
+  }
+  // Preserve a stable canonical order regardless of how the URL is typed.
+  return COMPONENT_KEYS.filter((k) => out.has(k));
+};
 
 // Per-level background tints — a two-stop gradient from cool indigo (low magic,
 // studious cantrips) to warm amber (high magic, mighty 9th-level workings). The
@@ -50,6 +79,27 @@ const SCHOOLS = [
   "Necromancy",
   "Transmutation",
 ] as const;
+
+type CastCategory = "action" | "bonus" | "reaction" | "other";
+
+// Order matters: "bonus action" and "reaction" must be matched before "action",
+// since "1 bonus action" and "1 reaction, …" both contain the word "action"
+// or share characters that would false-positive a naive check.
+const castCategory = (castingTime: string): CastCategory => {
+  const t = castingTime.toLowerCase();
+  if (t.includes("bonus action")) return "bonus";
+  if (t.includes("reaction")) return "reaction";
+  if (t.includes("action")) return "action";
+  return "other";
+};
+
+const CAST_OPTIONS: { value: "all" | CastCategory; label: string }[] = [
+  { value: "all", label: "Any casting time" },
+  { value: "action", label: "Action" },
+  { value: "bonus", label: "Bonus action" },
+  { value: "reaction", label: "Reaction" },
+  { value: "other", label: "Other (minutes / hours / etc.)" },
+];
 
 const ordinalSuffix = (n: number) => {
   const mod100 = n % 100;
@@ -81,6 +131,11 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
   const level = searchParams.get("level") ?? "all";
   const school = searchParams.get("school") ?? "all";
   const klass = searchParams.get("class") ?? "all";
+  const cast = searchParams.get("cast") ?? "all";
+  const components = useMemo(
+    () => parseComponents(searchParams.get("comp") ?? ""),
+    [searchParams]
+  );
   const ritualOnly = searchParams.get("ritual") === "1";
   const concentrationOnly = searchParams.get("concentration") === "1";
 
@@ -106,6 +161,14 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
   const setLevel = (v: string) => updateParams({ level: v });
   const setSchool = (v: string) => updateParams({ school: v });
   const setKlass = (v: string) => updateParams({ class: v });
+  const setCast = (v: string) => updateParams({ cast: v });
+  const toggleComponent = (key: ComponentKey) => {
+    const set = new Set(components);
+    if (set.has(key)) set.delete(key);
+    else set.add(key);
+    const next = COMPONENT_KEYS.filter((k) => set.has(k)).join(",");
+    updateParams({ comp: next });
+  };
   const setRitualOnly = (v: boolean) => updateParams({ ritual: v });
   const setConcentrationOnly = (v: boolean) => updateParams({ concentration: v });
 
@@ -130,11 +193,27 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
       }
       if (school !== "all" && s.school !== school) return false;
       if (klass !== "all" && !s.classes.includes(klass)) return false;
+      if (cast !== "all" && castCategory(s.castingTime) !== cast) return false;
+      // Multi-select: spell must include EVERY selected component.
+      if (components.length > 0) {
+        for (const k of components) {
+          if (!hasComponent(s.components, k)) return false;
+        }
+      }
       if (ritualOnly && !s.ritual) return false;
       if (concentrationOnly && !s.concentration) return false;
       return true;
     });
-  }, [spells, query, school, klass, ritualOnly, concentrationOnly]);
+  }, [
+    spells,
+    query,
+    school,
+    klass,
+    cast,
+    components,
+    ritualOnly,
+    concentrationOnly,
+  ]);
 
   const filtered = useMemo(
     () =>
@@ -157,6 +236,8 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
     level !== "all" ||
     school !== "all" ||
     klass !== "all" ||
+    cast !== "all" ||
+    components.length > 0 ||
     ritualOnly ||
     concentrationOnly;
 
@@ -166,6 +247,8 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
       level: "all",
       school: "all",
       class: "all",
+      cast: "all",
+      comp: "",
       ritual: false,
       concentration: false,
     });
@@ -238,6 +321,34 @@ export function SpellList({ spells }: { spells: SpellRow[] }) {
                 ...classOptions.map((c) => ({ value: c, label: c })),
               ]}
             />
+            <Select
+              label="Cast"
+              value={cast}
+              onChange={setCast}
+              options={CAST_OPTIONS}
+            />
+
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-base-content/60">Components:</span>
+              <div className="join" role="group" aria-label="Spell components">
+                {COMPONENT_KEYS.map((k) => {
+                  const active = components.includes(k);
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => toggleComponent(k)}
+                      aria-pressed={active}
+                      aria-label={COMPONENT_LABEL[k]}
+                      title={COMPONENT_LABEL[k]}
+                      className={`btn btn-sm join-item ${active ? "btn-primary" : "btn-outline"}`}
+                    >
+                      {COMPONENT_SHORT[k]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <label className="label cursor-pointer gap-2 py-0">
               <input
