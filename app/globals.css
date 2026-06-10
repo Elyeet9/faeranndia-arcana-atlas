@@ -59,6 +59,15 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
+/* Always reserve the scrollbar gutter so the viewport width is identical on
+   every page — whether it scrolls (e.g. the long spells/rules lists) or not
+   (e.g. a single rule). Without this, centered `container mx-auto` content and
+   the sticky navbar shift horizontally by the scrollbar width when navigating
+   between scrolling and non-scrolling pages. */
+html {
+  scrollbar-gutter: stable;
+}
+
 /* Smoothly fade page bg when an effect like the spell-level tint changes it */
 body {
   transition: background-color 1s ease-out;
